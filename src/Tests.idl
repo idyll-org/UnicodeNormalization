@@ -1,0 +1,175 @@
+-- The port against the crate: every case in `Cases.idl`, whose expected results
+-- came from calling the crate itself, plus a few examples.
+
+use Std.Test (assertEq)
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Tuple (fst, snd)
+use UnicodeNormalization.Cases (cases)
+use UnicodeNormalization.Api.*
+use UnicodeNormalization.Api.IsNormalized.*
+
+digit : String -> Int -> Int
+digit cs i = stringByteAt cs i - 48
+
+@terminating
+numFrom : String -> Int -> Int -> Int -> Int
+numFrom cs i n acc = if n <= 0 then acc else numFrom cs (i + 1) (n - 1) (acc * 64 + digit cs i)
+
+-- The number `n` digits long at `i`, and where it ends.
+num : String -> Int -> Int -> (Int, Int)
+num cs i n = (numFrom cs i n 0, i + n)
+
+-- The string at `i`, and where it ends.
+str : String -> Int -> (String, Int)
+str cs i = let len = fst (num cs i 3) in (stringSlice cs (i + 3) (i + 3 + len), i + 3 + len)
+
+@terminating
+strsFrom : String -> Int -> Int -> Vector String -> (Vector String, Int)
+strsFrom cs at n acc =
+  if n <= 0
+    then (acc, at)
+    else let s = str cs at in strsFrom cs (snd s) (n - 1) (V.pushBack acc (fst s))
+
+-- The `n` strings at `i`, and where they end.
+strs : String -> Int -> Int -> (Vector String, Int)
+strs cs i n = strsFrom cs i n V.empty
+
+-- The `n` one-digit numbers at `i`, and where they end.
+digits : String -> Int -> Int -> (Vector Int, Int)
+digits cs i n = (V.map (\k -> digit cs (i + k)) (V.range 0 n), i + n)
+
+quickIndex : IsNormalized -> Int
+quickIndex q =
+  case q of
+    Yes -> 0
+    No -> 1
+    Maybe -> 2
+
+flag : Bool -> Int
+flag b = if b then 1 else 0
+
+asText : Vector Char -> String
+asText cs = charsToString (V.toArray cs)
+
+-- What a case expects or gets: strings, numbers and flags.
+Answer : Type
+Answer = (Vector String, Vector Int, Vector Int)
+
+-- One case at `i`: `(input, expected, actual, next)`.
+runCase : String -> Int -> (String, Answer, Answer, Int)
+runCase cs i =
+  let
+    kind = digit cs i
+  in if kind == 0
+    then let
+      t = str cs (i + 1)
+    in let
+      s = fst t
+    in let
+      forms = strs cs (snd t) 6
+    in let
+      quick = digits cs (snd forms) 6
+    in let
+      bools = digits cs (snd quick) 6
+    in let
+      expected = (fst forms, fst quick, fst bools)
+    in let
+      actual =
+        ( V.fromList #[nfd s, nfkd s, nfc s, nfkc s, cjkCompatVariants s, streamSafe s],
+          V.map quickIndex (V.fromList #[
+            isNfcQuick s,
+            isNfkcQuick s,
+            isNfdQuick s,
+            isNfkdQuick s,
+            isNfcStreamSafeQuick s,
+            isNfdStreamSafeQuick s
+          ]),
+          V.map flag (V.fromList #[
+            isNfc s,
+            isNfkc s,
+            isNfd s,
+            isNfkd s,
+            isNfcStreamSafe s,
+            isNfdStreamSafe s
+          ]) )
+    in (s, expected, actual, snd bools)
+    else if kind == 1
+      then let
+        cp = num cs (i + 1) 4
+      in let
+        cls = num cs (snd cp) 2
+      in let
+        ds = strs cs (snd cls) 3
+      in let
+        flags = digits cs (snd ds) 2
+      in let
+        c = charFromCode (fst cp)
+      in let
+        expected = (fst ds, V.fromList #[fst cls], fst flags)
+      in let
+        actual =
+          ( V.map asText (V.fromList #[
+            decomposeCanonical c,
+            decomposeCompatible c,
+            decomposeCjkCompatVariants c
+          ]),
+            V.fromList #[canonicalCombiningClass c],
+            V.fromList #[flag (isCombiningMark c), flag (isPublicAssigned c)] )
+      in ("U+${fst cp}", expected, actual, snd flags)
+      else let
+        a = num cs (i + 1) 4
+      in let
+        b = num cs (snd a) 4
+      in let
+        r = num cs (snd b) 4
+      in let
+        got =
+          case compose (charFromCode (fst a)) (charFromCode (fst b)) of
+            Just c -> charCode c
+            Nothing -> 0
+      in ( "compose ${fst a} ${fst b}",
+        (V.empty, V.fromList #[fst r], V.empty),
+        (V.empty, V.fromList #[got], V.empty),
+        snd r )
+
+-- The failures from byte `i` on, as text, and how many cases there were.
+@terminating
+check : String -> Int -> Int -> List String -> (Int, List String)
+check cs i n bad =
+  if i >= stringByteLength cs
+    then (n, bad)
+    else case runCase cs i of
+      (input, expected, got, next) ->
+        check cs next (n + 1) (if expected == got
+          then bad
+          else "${input:?}: expected ${expected:?}, got ${got:?}" :: bad)
+
+-- Every case: 7,626 strings, 4,704 characters and 3,400 pairs. Failures list
+-- the input, then what the crate and this port make of it.
+@test
+resultsMatchTheCrate : () -> () ! Test
+resultsMatchTheCrate u =
+  let
+    r = check cases 0 0 #[]
+  in let
+    n = assertEq (fst r) 15730 "cases in Cases.idl"
+  in assertEq (Std.Collections.List.take 3 (Std.Collections.List.reverse (snd r))) #[
+  ] "cases where the port and the crate differ"
+
+@test
+examples : () -> () ! Test
+examples u =
+  let
+    a = assertEq (nfd "\U00001E0B\U00000323") "d\U00000323\U00000307" "canonical order"
+  in let
+    b = assertEq (nfc "e\U00000301") "\U000000E9" "composition"
+  in let
+    c = assertEq (nfkd "\U00002126\U00002026") "\U000003A9..." "compatibility"
+  in let
+    d = assertEq (nfc "\U00001100\U00001161\U000011A8") "\U0000AC01" "Hangul"
+  in let
+    e = assertEq (isNfc "caf\U000000E9") True "is NFC"
+  in let
+    f = assertEq (isNfcQuick "e\U00000301") Maybe "a combining mark may compose"
+  in assertEq (compose 'e' (charFromCode 769)) (Just (charFromCode 233)) "compose"

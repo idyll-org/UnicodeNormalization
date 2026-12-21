@@ -1,0 +1,158 @@
+-- The package's surface, re-exported by `Lib.idl`.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use UnicodeNormalization.Tables as T
+use UnicodeNormalization.Lookup.*
+use UnicodeNormalization.Normalize.*
+
+codes : String -> Vector Int
+codes s = V.map charCode (V.fromArray (stringToChars s))
+
+text : Vector Int -> String
+text cps = charsToString (V.toArray (V.map charFromCode cps))
+
+chars : Vector Int -> Vector Char
+chars cps = V.map charFromCode cps
+
+-- `s` in Normalization Form D: canonical decomposition.
+@pub
+nfd : String -> String
+nfd s = text (nfdCps (codes s))
+
+-- `s` in Normalization Form KD: compatibility decomposition.
+@pub
+nfkd : String -> String
+nfkd s = text (nfkdCps (codes s))
+
+-- `s` in Normalization Form C: canonical decomposition, then composition.
+@pub
+nfc : String -> String
+nfc s = text (nfcCps (codes s))
+
+-- `s` in Normalization Form KC: compatibility decomposition, then canonical
+-- composition.
+@pub
+nfkc : String -> String
+nfkc s = text (nfkcCps (codes s))
+
+-- `s` with CJK compatibility ideographs replaced by their standardized
+-- variation sequences, which, unlike their NFC forms, keep them distinct.
+@pub
+cjkCompatVariants : String -> String
+cjkCompatVariants s = text (cjkCps (codes s))
+
+-- `s` made stream-safe (UAX #15): a U+034F COMBINING GRAPHEME JOINER before
+-- any character that would make more than 30 non-starters in a row.
+@pub
+streamSafe : String -> String
+streamSafe s = text (streamSafeCps (codes s))
+
+-- What a quick check can say.
+@pub
+@derive(Display, Debug, PartialEq)
+data IsNormalized = Yes | No | Maybe
+
+answer : Int -> IsNormalized
+answer q =
+  if q == 0 then IsNormalized.Yes else if q == 1 then IsNormalized.No else IsNormalized.Maybe
+
+-- Whether `s` is in NFC, as far as can be told without normalizing it.
+@pub
+isNfcQuick : String -> IsNormalized
+isNfcQuick s = answer (quickCheck qcNfc False (codes s))
+
+@pub
+isNfkcQuick : String -> IsNormalized
+isNfkcQuick s = answer (quickCheck qcNfkc False (codes s))
+
+@pub
+isNfdQuick : String -> IsNormalized
+isNfdQuick s = answer (quickCheck qcNfd False (codes s))
+
+@pub
+isNfkdQuick : String -> IsNormalized
+isNfkdQuick s = answer (quickCheck qcNfkd False (codes s))
+
+@pub
+isNfcStreamSafeQuick : String -> IsNormalized
+isNfcStreamSafeQuick s = answer (quickCheck qcNfc True (codes s))
+
+@pub
+isNfdStreamSafeQuick : String -> IsNormalized
+isNfdStreamSafeQuick s = answer (quickCheck qcNfd True (codes s))
+
+-- `quick`'s answer, normalizing with `normal` only if it cannot tell.
+decide : (Vector Int -> Int) -> (String -> String) -> String -> Bool
+decide quick normal s =
+  let q = quick (codes s) in if q == 0 then True else if q == 1 then False else normal s == s
+
+-- Whether `s` is in NFC.
+@pub
+isNfc : String -> Bool
+isNfc s = decide (quickCheck qcNfc False) nfc s
+
+@pub
+isNfkc : String -> Bool
+isNfkc s = decide (quickCheck qcNfkc False) nfkc s
+
+@pub
+isNfd : String -> Bool
+isNfd s = decide (quickCheck qcNfd False) nfd s
+
+@pub
+isNfkd : String -> Bool
+isNfkd s = decide (quickCheck qcNfkd False) nfkd s
+
+-- Whether `s` is in NFC and stream-safe.
+@pub
+isNfcStreamSafe : String -> Bool
+isNfcStreamSafe s = decide (quickCheck qcNfc True) (\x -> nfc (streamSafe x)) s
+
+@pub
+isNfdStreamSafe : String -> Bool
+isNfdStreamSafe s = decide (quickCheck qcNfd True) (\x -> nfd (streamSafe x)) s
+
+-- --- characters ---------------------------------------------------------------------------
+
+-- The canonical combining class of `c`: 0 for a starter.
+@pub
+canonicalCombiningClass : Char -> Int
+canonicalCombiningClass c = combiningClass (charCode c)
+
+-- Whether `c` is a combining mark (General_Category=Mark).
+@pub
+isCombiningMark : Char -> Bool
+isCombiningMark c = isCombiningMarkCp (charCode c)
+
+-- Whether `c` is assigned for public use in this version of Unicode.
+@pub
+isPublicAssigned : Char -> Bool
+isPublicAssigned c = isPublicAssignedCp (charCode c)
+
+-- `c`'s full canonical decomposition, which is `[c]` if it has none.
+@pub
+decomposeCanonical : Char -> Vector Char
+decomposeCanonical c = chars (decomposeCanonicalCp (charCode c))
+
+-- `c`'s full compatibility decomposition.
+@pub
+decomposeCompatible : Char -> Vector Char
+decomposeCompatible c = chars (decomposeCompatibleCp (charCode c))
+
+-- `c`'s standardized variation sequence, if it is a CJK compatibility
+-- ideograph.
+@pub
+decomposeCjkCompatVariants : Char -> Vector Char
+decomposeCjkCompatVariants c = chars (decomposeCjkCp (charCode c))
+
+-- The primary composite of `a` followed by `b`, if there is one.
+@pub
+compose : Char -> Char -> Maybe Char
+compose a b =
+  let r = composeCp (charCode a) (charCode b) in if r < 0 then Nothing else Just (charFromCode r)
+
+-- The version of Unicode the tables follow, as `(major, minor, update)`.
+@pub
+unicodeVersion : (Int, Int, Int)
+unicodeVersion = T.unicodeVersion

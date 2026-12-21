@@ -1,0 +1,285 @@
+-- The normalization algorithms: the crate's `src/normalize.rs`,
+-- `src/decompose.rs`, `src/recompose.rs`, `src/replace.rs`,
+-- `src/stream_safe.rs` and `src/quick_check.rs`.
+--
+-- The crate's are iterators; these take and give a whole vector of code
+-- points, in the same order the iterators would give them.
+--
+-- Copyright 2012-2025 The Rust Project Developers, and the Idyll port's
+-- authors. Dual-licensed under Apache-2.0 or MIT: see COPYRIGHT.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Tuple (snd)
+use UnicodeNormalization.Lookup.*
+
+-- --- Hangul ---------------------------------------------------------------------------
+
+-- 0xAC00
+sBase : Int
+sBase = 44032
+
+-- 0x1100
+lBase : Int
+lBase = 4352
+
+-- 0x1161
+vBase : Int
+vBase = 4449
+
+-- 0x11A7
+tBase : Int
+tBase = 4519
+
+lCount : Int
+lCount = 19
+
+vCount : Int
+vCount = 21
+
+tCount : Int
+tCount = 28
+
+nCount : Int
+nCount = 588
+
+sCount : Int
+sCount = 11172
+
+@pub(pkg)
+isHangulSyllable : Int -> Bool
+isHangulSyllable cp = cp >= sBase and cp < sBase + sCount
+
+decomposeHangul : Int -> Vector Int
+decomposeHangul s =
+  let
+    sIndex = s - sBase
+  in let
+    l = lBase + sIndex / nCount
+  in let
+    v = vBase + (sIndex % nCount) / tCount
+  in let t = sIndex % tCount in if t > 0 then V.fromList #[l, v, tBase + t] else V.fromList #[l, v]
+
+hangulDecompositionLength : Int -> Int
+hangulDecompositionLength s = if (s - sBase) % tCount > 0 then 3 else 2
+
+composeHangul : Int -> Int -> Int
+composeHangul a b =
+  if a >= lBase and a < lBase + lCount and b >= vBase and b < vBase + vCount
+    then sBase + ((a - lBase) * nCount + (b - vBase) * tCount)
+    else if isHangulSyllable a and b > tBase and b < tBase + tCount and (a - sBase) % tCount == 0
+      then a + (b - tBase)
+      else 0 - 1
+
+-- --- one character ----------------------------------------------------------------------
+
+decomposeWith : (Int -> Maybe (Vector Int)) -> Int -> Vector Int
+decomposeWith lookup cp =
+  if cp <= 127
+    then V.fromList #[cp]
+    else if isHangulSyllable cp
+      then decomposeHangul cp
+      else case lookup cp of
+        Just d -> d
+        Nothing -> V.fromList #[cp]
+
+compatibleLookup : Int -> Maybe (Vector Int)
+compatibleLookup cp =
+  case compatibilityFullyDecomposed cp of
+    Just d -> Just d
+    Nothing -> canonicalFullyDecomposed cp
+
+@pub(pkg)
+decomposeCanonicalCp : Int -> Vector Int
+decomposeCanonicalCp cp = decomposeWith canonicalFullyDecomposed cp
+
+@pub(pkg)
+decomposeCompatibleCp : Int -> Vector Int
+decomposeCompatibleCp cp = decomposeWith compatibleLookup cp
+
+-- CJK compatibility variants: ASCII and Hangul are left alone.
+@pub(pkg)
+decomposeCjkCp : Int -> Vector Int
+decomposeCjkCp cp =
+  if cp <= 127
+    then V.fromList #[cp]
+    else case cjkCompatVariantsFullyDecomposed cp of
+      Just d -> d
+      Nothing -> V.fromList #[cp]
+
+-- The composite of `a` then `b`, or `0 - 1`.
+@pub(pkg)
+composeCp : Int -> Int -> Int
+composeCp a b = let h = composeHangul a b in if h >= 0 then h else compositionTable a b
+
+-- --- decomposition ----------------------------------------------------------------------
+
+-- Where `cp`, of combining class `c`, goes in `sorted`: after every character
+-- whose class is not above `c`.
+@terminating
+placeIn : Vector Int -> Int -> Int -> Int
+placeIn sorted c k =
+  if k > 0 and combiningClass (V.getOr 0 sorted (k - 1)) > c then placeIn sorted c (k - 1) else k
+
+-- `run` stably sorted by combining class: an insertion sort, as runs are short.
+sortRun : Vector Int -> Vector Int
+sortRun run =
+  V.foldl (\sorted cp ->
+    let
+      at = placeIn sorted (combiningClass cp) (V.len sorted)
+    in V.append (V.pushBack (V.take sorted at) cp) (V.drop sorted at)) V.empty run
+
+-- One decomposed character `d` taken into `(out, run)`: a starter flushes the
+-- run of non-starters before it, sorted.
+takeIn : (Vector Int, Vector Int) -> Int -> (Vector Int, Vector Int)
+takeIn acc d =
+  case acc of
+    (out, run) ->
+      if combiningClass d == 0
+        then (V.pushBack (V.append out (sortRun run)) d, V.empty)
+        else (out, V.pushBack run d)
+
+-- Every character decomposed by `decompose`, with each run of non-starters put
+-- in canonical order.
+decomposeAll : (Int -> Vector Int) -> Vector Int -> Vector Int
+decomposeAll decompose cps =
+  case V.foldl (\acc cp -> V.foldl takeIn acc (decompose cp)) (V.empty, V.empty) cps of
+    (out, run) -> V.append out (sortRun run)
+
+@pub(pkg)
+nfdCps : Vector Int -> Vector Int
+nfdCps cps = decomposeAll decomposeCanonicalCp cps
+
+@pub(pkg)
+nfkdCps : Vector Int -> Vector Int
+nfkdCps cps = decomposeAll decomposeCompatibleCp cps
+
+-- --- composition ------------------------------------------------------------------------
+
+-- The crate's `Recompositions`, over the decomposed characters from `i` on.
+-- `composee` and `lastCcc` are `0 - 1` for none.
+@terminating
+recomposeFrom : Vector Int -> Int -> Int -> Int -> Vector Int -> Vector Int -> Vector Int
+recomposeFrom cps i composee lastCcc buffer out =
+  if i >= V.len cps
+    then V.append (if composee >= 0 then V.pushBack out composee else out) buffer
+    else let
+      ch = V.getOr 0 cps i
+    in let
+      cls = combiningClass ch
+    in if composee < 0
+      then if cls != 0
+        then recomposeFrom cps (i + 1) composee lastCcc buffer (V.pushBack out ch)
+        else recomposeFrom cps (i + 1) ch lastCcc buffer out
+      else if lastCcc < 0
+        then let
+          r = composeCp composee ch
+        in if r >= 0
+          then recomposeFrom cps (i + 1) r lastCcc buffer out
+          else if cls == 0
+            then recomposeFrom cps (i + 1) ch lastCcc buffer (V.pushBack out composee)
+            else recomposeFrom cps (i + 1) composee cls (V.pushBack buffer ch) out
+        else if lastCcc >= cls
+          then if cls == 0
+            then recomposeFrom cps (i + 1) ch (0 - 1) V.empty (V.append (V.pushBack out composee) buffer)
+            else recomposeFrom cps (i + 1) composee cls (V.pushBack buffer ch) out
+          else let
+            r = composeCp composee ch
+          in if r >= 0
+            then recomposeFrom cps (i + 1) r lastCcc buffer out
+            else recomposeFrom cps (i + 1) composee cls (V.pushBack buffer ch) out
+
+recompose : Vector Int -> Vector Int
+recompose cps = recomposeFrom cps 0 (0 - 1) (0 - 1) V.empty V.empty
+
+@pub(pkg)
+nfcCps : Vector Int -> Vector Int
+nfcCps cps = recompose (nfdCps cps)
+
+@pub(pkg)
+nfkcCps : Vector Int -> Vector Int
+nfkcCps cps = recompose (nfkdCps cps)
+
+@pub(pkg)
+cjkCps : Vector Int -> Vector Int
+cjkCps cps = V.concatMap decomposeCjkCp cps
+
+-- --- stream safety ----------------------------------------------------------------------
+
+maxNonstarters : Int
+maxNonstarters = 30
+
+-- U+034F COMBINING GRAPHEME JOINER
+combiningGraphemeJoiner : Int
+combiningGraphemeJoiner = 847
+
+-- `(leading, trailing, length)` of `cp`'s compatibility decomposition, in
+-- non-starters and characters.
+classifyNonstarters : Int -> (Int, Int, Int)
+classifyNonstarters cp =
+  if cp <= 127
+    then (0, 0, 1)
+    else if isHangulSyllable cp
+      then (0, 0, hangulDecompositionLength cp)
+      else case compatibleLookup cp of
+        Just d -> (case nonstarterCounts cp of (lead, trail) -> (lead, trail, V.len d))
+        Nothing -> let ns = if combiningClass cp != 0 then 1 else 0 in (ns, ns, 1)
+
+-- One character of `streamSafeCps`, with the count of non-starters so far.
+streamStep : (Int, Vector Int) -> Int -> (Int, Vector Int)
+streamStep acc cp =
+  case acc of
+    (count, out) ->
+      case classifyNonstarters cp of
+        (lead, trail, len) ->
+          let
+            broken = count + lead > maxNonstarters
+          in let
+            count2 = if broken then 0 else count
+          in let
+            out2 = if broken then V.pushBack out combiningGraphemeJoiner else out
+          in let
+            count3 = if lead == len then count2 + len else trail
+          in (count3, V.pushBack out2 cp)
+
+-- The crate's `StreamSafe`: a combining grapheme joiner before any character
+-- that would make more than 30 non-starters in a row.
+@pub(pkg)
+streamSafeCps : Vector Int -> Vector Int
+streamSafeCps cps = snd (V.foldl streamStep (0, V.empty) cps)
+
+-- --- quick check ------------------------------------------------------------------------
+
+@terminating
+quickFrom : (Int -> Int) -> Bool -> Vector Int -> Int -> Int -> Int -> Int -> Int
+quickFrom isAllowed streamSafe cps i lastCc count result =
+  if i >= V.len cps
+    then result
+    else let
+      ch = V.getOr 0 cps i
+    in if ch <= 127
+      then quickFrom isAllowed streamSafe cps (i + 1) 0 0 result
+      else let
+        cc = combiningClass ch
+      in if lastCc > cc and cc != 0
+        then 1
+        else let
+          q = isAllowed ch
+        in if q == 1
+          then 1
+          else let
+            result2 = if q == 2 then 2 else result
+          in if streamSafe
+            then case classifyNonstarters ch of
+              (lead, trail, len) ->
+                if count + lead > maxNonstarters
+                  then 1
+                  else quickFrom isAllowed streamSafe cps (i + 1) cc (if lead == len
+                    then count + len
+                    else trail) result2
+            else quickFrom isAllowed streamSafe cps (i + 1) cc count result2
+
+-- 0 Yes, 1 No, 2 Maybe.
+@pub(pkg)
+quickCheck : (Int -> Int) -> Bool -> Vector Int -> Int
+quickCheck isAllowed streamSafe cps = quickFrom isAllowed streamSafe cps 0 0 0 0

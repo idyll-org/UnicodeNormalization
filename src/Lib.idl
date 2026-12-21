@@ -1,0 +1,18 @@
+-- UnicodeNormalization: the Unicode Normalization Forms of UAX #15 -- NFD,
+-- NFC, NFKD and NFKC -- with quick checks, stream safety and CJK
+-- compatibility variants.
+--
+-- A port of Rust's `unicode-normalization` crate, version 0.1.25, covering
+-- Unicode 17.0.0. The tables are generated from the crate, and the tests hold
+-- this port to its answers, and to the official NormalizationTest.txt.
+--
+--   use UnicodeNormalization (nfc, nfd)
+--
+--   nfc "e\U00000301"  -- "é" (U+00E9)
+--   nfd "é"            -- "e\U00000301"
+
+@pub
+use UnicodeNormalization.Api.*
+
+@pub
+use UnicodeNormalization.Api.IsNormalized.*
