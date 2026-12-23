@@ -14,7 +14,9 @@ digit cs i = stringByteAt cs i - 48
 
 @terminating
 numFrom : String -> Int -> Int -> Int -> Int
-numFrom cs i n acc = if n <= 0 then acc else numFrom cs (i + 1) (n - 1) (acc * 64 + digit cs i)
+numFrom cs i n acc
+  | n <= 0 = acc
+  | otherwise = numFrom cs (i + 1) (n - 1) (acc * 64 + digit cs i)
 
 -- The number `n` digits long at `i`, and where it ends.
 num : String -> Int -> Int -> (Int, Int)
@@ -26,10 +28,9 @@ str cs i = let len = fst (num cs i 3) in (stringSlice cs (i + 3) (i + 3 + len), 
 
 @terminating
 strsFrom : String -> Int -> Int -> Vector String -> (Vector String, Int)
-strsFrom cs at n acc =
-  if n <= 0
-    then (acc, at)
-    else let s = str cs at in strsFrom cs (snd s) (n - 1) (V.pushBack acc (fst s))
+strsFrom cs at n acc
+  | n <= 0 = (acc, at)
+  | otherwise = let s = str cs at in strsFrom cs (snd s) (n - 1) (V.pushBack acc (fst s))
 
 -- The `n` strings at `i`, and where they end.
 strs : String -> Int -> Int -> (Vector String, Int)
@@ -47,7 +48,9 @@ quickIndex q =
     Maybe -> 2
 
 flag : Bool -> Int
-flag b = if b then 1 else 0
+flag b
+  | b = 1
+  | otherwise = 0
 
 asText : Vector Char -> String
 asText cs = charsToString (V.toArray cs)
@@ -136,10 +139,10 @@ runCase cs i =
 -- The failures from byte `i` on, as text, and how many cases there were.
 @terminating
 check : String -> Int -> Int -> List String -> (Int, List String)
-check cs i n bad =
-  if i >= stringByteLength cs
-    then (n, bad)
-    else case runCase cs i of
+check cs i n bad
+  | i >= stringByteLength cs = (n, bad)
+  | otherwise =
+    case runCase cs i of
       (input, expected, got, next) ->
         check cs next (n + 1) (if expected == got
           then bad

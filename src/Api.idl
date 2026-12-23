@@ -54,8 +54,10 @@ streamSafe s = text (streamSafeCps (codes s))
 data IsNormalized = Yes | No | Maybe
 
 answer : Int -> IsNormalized
-answer q =
-  if q == 0 then IsNormalized.Yes else if q == 1 then IsNormalized.No else IsNormalized.Maybe
+answer q
+  | q == 0 = IsNormalized.Yes
+  | q == 1 = IsNormalized.No
+  | otherwise = IsNormalized.Maybe
 
 -- Whether `s` is in NFC, as far as can be told without normalizing it.
 @pub

@@ -61,27 +61,28 @@ decomposeHangul s =
   in let t = sIndex % tCount in if t > 0 then V.fromList #[l, v, tBase + t] else V.fromList #[l, v]
 
 hangulDecompositionLength : Int -> Int
-hangulDecompositionLength s = if (s - sBase) % tCount > 0 then 3 else 2
+hangulDecompositionLength s
+  | (s - sBase) % tCount > 0 = 3
+  | otherwise = 2
 
 composeHangul : Int -> Int -> Int
-composeHangul a b =
-  if a >= lBase and a < lBase + lCount and b >= vBase and b < vBase + vCount
-    then sBase + ((a - lBase) * nCount + (b - vBase) * tCount)
-    else if isHangulSyllable a and b > tBase and b < tBase + tCount and (a - sBase) % tCount == 0
-      then a + (b - tBase)
-      else 0 - 1
+composeHangul a b
+  | a >= lBase and a < lBase + lCount and b >= vBase and b < vBase + vCount =
+    sBase + ((a - lBase) * nCount + (b - vBase) * tCount)
+  | isHangulSyllable a and b > tBase and b < tBase + tCount and (a - sBase) % tCount == 0 =
+    a + (b - tBase)
+  | otherwise = 0 - 1
 
 -- --- one character ----------------------------------------------------------------------
 
 decomposeWith : (Int -> Maybe (Vector Int)) -> Int -> Vector Int
-decomposeWith lookup cp =
-  if cp <= 127
-    then V.fromList #[cp]
-    else if isHangulSyllable cp
-      then decomposeHangul cp
-      else case lookup cp of
-        Just d -> d
-        Nothing -> V.fromList #[cp]
+decomposeWith lookup cp
+  | cp <= 127 = V.fromList #[cp]
+  | isHangulSyllable cp = decomposeHangul cp
+  | otherwise =
+    case lookup cp of
+      Just d -> d
+      Nothing -> V.fromList #[cp]
 
 compatibleLookup : Int -> Maybe (Vector Int)
 compatibleLookup cp =
@@ -100,10 +101,10 @@ decomposeCompatibleCp cp = decomposeWith compatibleLookup cp
 -- CJK compatibility variants: ASCII and Hangul are left alone.
 @pub(pkg)
 decomposeCjkCp : Int -> Vector Int
-decomposeCjkCp cp =
-  if cp <= 127
-    then V.fromList #[cp]
-    else case cjkCompatVariantsFullyDecomposed cp of
+decomposeCjkCp cp
+  | cp <= 127 = V.fromList #[cp]
+  | otherwise =
+    case cjkCompatVariantsFullyDecomposed cp of
       Just d -> d
       Nothing -> V.fromList #[cp]
 
@@ -118,8 +119,9 @@ composeCp a b = let h = composeHangul a b in if h >= 0 then h else compositionTa
 -- whose class is not above `c`.
 @terminating
 placeIn : Vector Int -> Int -> Int -> Int
-placeIn sorted c k =
-  if k > 0 and combiningClass (V.getOr 0 sorted (k - 1)) > c then placeIn sorted c (k - 1) else k
+placeIn sorted c k
+  | k > 0 and combiningClass (V.getOr 0 sorted (k - 1)) > c = placeIn sorted c (k - 1)
+  | otherwise = k
 
 -- `run` stably sorted by combining class: an insertion sort, as runs are short.
 sortRun : Vector Int -> Vector Int
@@ -160,10 +162,10 @@ nfkdCps cps = decomposeAll decomposeCompatibleCp cps
 -- `composee` and `lastCcc` are `0 - 1` for none.
 @terminating
 recomposeFrom : Vector Int -> Int -> Int -> Int -> Vector Int -> Vector Int -> Vector Int
-recomposeFrom cps i composee lastCcc buffer out =
-  if i >= V.len cps
-    then V.append (if composee >= 0 then V.pushBack out composee else out) buffer
-    else let
+recomposeFrom cps i composee lastCcc buffer out
+  | i >= V.len cps = V.append (if composee >= 0 then V.pushBack out composee else out) buffer
+  | otherwise =
+    let
       ch = V.getOr 0 cps i
     in let
       cls = combiningClass ch
@@ -216,14 +218,13 @@ combiningGraphemeJoiner = 847
 -- `(leading, trailing, length)` of `cp`'s compatibility decomposition, in
 -- non-starters and characters.
 classifyNonstarters : Int -> (Int, Int, Int)
-classifyNonstarters cp =
-  if cp <= 127
-    then (0, 0, 1)
-    else if isHangulSyllable cp
-      then (0, 0, hangulDecompositionLength cp)
-      else case compatibleLookup cp of
-        Just d -> (case nonstarterCounts cp of (lead, trail) -> (lead, trail, V.len d))
-        Nothing -> let ns = if combiningClass cp != 0 then 1 else 0 in (ns, ns, 1)
+classifyNonstarters cp
+  | cp <= 127 = (0, 0, 1)
+  | isHangulSyllable cp = (0, 0, hangulDecompositionLength cp)
+  | otherwise =
+    case compatibleLookup cp of
+      Just d -> (case nonstarterCounts cp of (lead, trail) -> (lead, trail, V.len d))
+      Nothing -> let ns = if combiningClass cp != 0 then 1 else 0 in (ns, ns, 1)
 
 -- One character of `streamSafeCps`, with the count of non-starters so far.
 streamStep : (Int, Vector Int) -> Int -> (Int, Vector Int)
@@ -252,10 +253,10 @@ streamSafeCps cps = snd (V.foldl streamStep (0, V.empty) cps)
 
 @terminating
 quickFrom : (Int -> Int) -> Bool -> Vector Int -> Int -> Int -> Int -> Int -> Int
-quickFrom isAllowed streamSafe cps i lastCc count result =
-  if i >= V.len cps
-    then result
-    else let
+quickFrom isAllowed streamSafe cps i lastCc count result
+  | i >= V.len cps = result
+  | otherwise =
+    let
       ch = V.getOr 0 cps i
     in if ch <= 127
       then quickFrom isAllowed streamSafe cps (i + 1) 0 0 result
