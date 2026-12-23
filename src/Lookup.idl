@@ -16,7 +16,9 @@ digit s i = stringByteAt s i - 48
 
 @terminating
 fieldFrom : String -> Int -> Int -> Int -> Int
-fieldFrom s i n acc = if n <= 0 then acc else fieldFrom s (i + 1) (n - 1) (acc * 64 + digit s i)
+fieldFrom s i n acc
+  | n <= 0 = acc
+  | otherwise = fieldFrom s (i + 1) (n - 1) (acc * 64 + digit s i)
 
 field : String -> Int -> Int -> Int
 field s i n = fieldFrom s i n 0
@@ -28,10 +30,10 @@ codePoint s i = field s i 4
 -- reads it at a record's start -- is `target`, or `0 - 1`.
 @terminating
 exactFrom : String -> Int -> (Int -> Int) -> Int -> Int -> Int -> Int
-exactFrom table size key target lo hi =
-  if lo >= hi
-    then 0 - 1
-    else let
+exactFrom table size key target lo hi
+  | lo >= hi = 0 - 1
+  | otherwise =
+    let
       mid = (lo + hi) / 2
     in let
       k = key (mid * size)
@@ -46,10 +48,10 @@ findExact table size key target = exactFrom table size key target 0 (stringByteL
 -- holds `cp`, or `0 - 1`.
 @terminating
 rangeFrom : String -> Int -> Int -> Int -> Int -> Int
-rangeFrom table size cp lo hi =
-  if lo >= hi
-    then 0 - 1
-    else let
+rangeFrom table size cp lo hi
+  | lo >= hi = 0 - 1
+  | otherwise =
+    let
       mid = (lo + hi) / 2
     in let
       at = mid * size
@@ -70,7 +72,9 @@ valueIn table width cp =
 
 @pub(pkg)
 combiningClass : Int -> Int
-combiningClass cp = if cp < 128 then 0 else valueIn combiningClasses 2 cp
+combiningClass cp
+  | cp < 128 = 0
+  | otherwise = valueIn combiningClasses 2 cp
 
 -- A decomposition from an index and its data, or `Nothing`.
 decomposition : String -> String -> Int -> Maybe (Vector Int)
