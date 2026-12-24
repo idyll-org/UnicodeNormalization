@@ -67,17 +67,11 @@ runCase cs i =
   in if kind == 0
     then let
       t = str cs (i + 1)
-    in let
       s = fst t
-    in let
       forms = strs cs (snd t) 6
-    in let
       quick = digits cs (snd forms) 6
-    in let
       bools = digits cs (snd quick) 6
-    in let
       expected = (fst forms, fst quick, fst bools)
-    in let
       actual =
         ( V.fromList #[nfd s, nfkd s, nfc s, nfkc s, cjkCompatVariants s, streamSafe s],
           V.map quickIndex (V.fromList #[
@@ -100,17 +94,11 @@ runCase cs i =
     else if kind == 1
       then let
         cp = num cs (i + 1) 4
-      in let
         cls = num cs (snd cp) 2
-      in let
         ds = strs cs (snd cls) 3
-      in let
         flags = digits cs (snd ds) 2
-      in let
         c = charFromCode (fst cp)
-      in let
         expected = (fst ds, V.fromList #[fst cls], fst flags)
-      in let
         actual =
           ( V.map asText (V.fromList #[
             decomposeCanonical c,
@@ -122,11 +110,8 @@ runCase cs i =
       in ("U+${fst cp}", expected, actual, snd flags)
       else let
         a = num cs (i + 1) 4
-      in let
         b = num cs (snd a) 4
-      in let
         r = num cs (snd b) 4
-      in let
         got =
           case compose (charFromCode (fst a)) (charFromCode (fst b)) of
             Just c -> charCode c
@@ -155,7 +140,6 @@ resultsMatchTheCrate : () -> () ! Test
 resultsMatchTheCrate u =
   let
     r = check cases 0 0 #[]
-  in let
     n = assertEq (fst r) 15730 "cases in Cases.idl"
   in assertEq (Std.Collections.List.take 3 (Std.Collections.List.reverse (snd r))) #[
   ] "cases where the port and the crate differ"
@@ -165,14 +149,9 @@ examples : () -> () ! Test
 examples u =
   let
     a = assertEq (nfd "\U00001E0B\U00000323") "d\U00000323\U00000307" "canonical order"
-  in let
     b = assertEq (nfc "e\U00000301") "\U000000E9" "composition"
-  in let
     c = assertEq (nfkd "\U00002126\U00002026") "\U000003A9..." "compatibility"
-  in let
     d = assertEq (nfc "\U00001100\U00001161\U000011A8") "\U0000AC01" "Hangul"
-  in let
     e = assertEq (isNfc "caf\U000000E9") True "is NFC"
-  in let
     f = assertEq (isNfcQuick "e\U00000301") Maybe "a combining mark may compose"
   in assertEq (compose 'e' (charFromCode 769)) (Just (charFromCode 233)) "compose"

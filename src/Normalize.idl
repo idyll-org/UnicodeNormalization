@@ -54,11 +54,10 @@ decomposeHangul : Int -> Vector Int
 decomposeHangul s =
   let
     sIndex = s - sBase
-  in let
     l = lBase + sIndex / nCount
-  in let
     v = vBase + (sIndex % nCount) / tCount
-  in let t = sIndex % tCount in if t > 0 then V.fromList #[l, v, tBase + t] else V.fromList #[l, v]
+    t = sIndex % tCount
+  in if t > 0 then V.fromList #[l, v, tBase + t] else V.fromList #[l, v]
 
 hangulDecompositionLength : Int -> Int
 hangulDecompositionLength s
@@ -167,7 +166,6 @@ recomposeFrom cps i composee lastCcc buffer out
   | otherwise =
     let
       ch = V.getOr 0 cps i
-    in let
       cls = combiningClass ch
     in if composee < 0
       then if cls != 0
@@ -235,11 +233,8 @@ streamStep acc cp =
         (lead, trail, len) ->
           let
             broken = count + lead > maxNonstarters
-          in let
             count2 = if broken then 0 else count
-          in let
             out2 = if broken then V.pushBack out combiningGraphemeJoiner else out
-          in let
             count3 = if lead == len then count2 + len else trail
           in (count3, V.pushBack out2 cp)
 

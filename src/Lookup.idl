@@ -35,7 +35,6 @@ exactFrom table size key target lo hi
   | otherwise =
     let
       mid = (lo + hi) / 2
-    in let
       k = key (mid * size)
     in if target < k
       then exactFrom table size key target lo mid
@@ -53,7 +52,6 @@ rangeFrom table size cp lo hi
   | otherwise =
     let
       mid = (lo + hi) / 2
-    in let
       at = mid * size
     in if cp < codePoint table at
       then rangeFrom table size cp lo mid
@@ -85,7 +83,6 @@ decomposition index points cp =
     then Nothing
     else let
       start = field index (at + 4) 3
-    in let
       len = field index (at + 7) 1
     in Just (V.map (\k -> codePoint points (start + 4 * k)) (V.range 0 len))
 
@@ -112,9 +109,7 @@ compositionTable : Int -> Int -> Int
 compositionTable a b =
   let
     table = composites
-  in let
     key = \i -> codePoint table i * pairBase + codePoint table (i + 4)
-  in let
     at = findExact table 12 key (a * pairBase + b)
   in if at < 0 then 0 - 1 else codePoint table (at + 8)
 
@@ -125,7 +120,6 @@ nonstarterCounts : Int -> (Int, Int)
 nonstarterCounts cp =
   let
     table = nonstarters
-  in let
     at = findExact table 6 (\i -> codePoint table i) cp
   in if at < 0 then (0, 0) else (digit table (at + 4), digit table (at + 5))
 
