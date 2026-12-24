@@ -61,11 +61,9 @@ Answer = (Vector String, Vector Int, Vector Int)
 
 -- One case at `i`: `(input, expected, actual, next)`.
 runCase : String -> Int -> (String, Answer, Answer, Int)
-runCase cs i =
-  let
-    kind = digit cs i
-  in if kind == 0
-    then let
+runCase cs i
+  | kind == 0 =
+    let
       t = str cs (i + 1)
       s = fst t
       forms = strs cs (snd t) 6
@@ -91,35 +89,38 @@ runCase cs i =
             isNfdStreamSafe s
           ]) )
     in (s, expected, actual, snd bools)
-    else if kind == 1
-      then let
-        cp = num cs (i + 1) 4
-        cls = num cs (snd cp) 2
-        ds = strs cs (snd cls) 3
-        flags = digits cs (snd ds) 2
-        c = charFromCode (fst cp)
-        expected = (fst ds, V.fromList #[fst cls], fst flags)
-        actual =
-          ( V.map asText (V.fromList #[
-            decomposeCanonical c,
-            decomposeCompatible c,
-            decomposeCjkCompatVariants c
-          ]),
-            V.fromList #[canonicalCombiningClass c],
-            V.fromList #[flag (isCombiningMark c), flag (isPublicAssigned c)] )
-      in ("U+${fst cp}", expected, actual, snd flags)
-      else let
-        a = num cs (i + 1) 4
-        b = num cs (snd a) 4
-        r = num cs (snd b) 4
-        got =
-          case compose (charFromCode (fst a)) (charFromCode (fst b)) of
-            Just c -> charCode c
-            Nothing -> 0
-      in ( "compose ${fst a} ${fst b}",
-        (V.empty, V.fromList #[fst r], V.empty),
-        (V.empty, V.fromList #[got], V.empty),
-        snd r )
+  | kind == 1 =
+    let
+      cp = num cs (i + 1) 4
+      cls = num cs (snd cp) 2
+      ds = strs cs (snd cls) 3
+      flags = digits cs (snd ds) 2
+      c = charFromCode (fst cp)
+      expected = (fst ds, V.fromList #[fst cls], fst flags)
+      actual =
+        ( V.map asText (V.fromList #[
+          decomposeCanonical c,
+          decomposeCompatible c,
+          decomposeCjkCompatVariants c
+        ]),
+          V.fromList #[canonicalCombiningClass c],
+          V.fromList #[flag (isCombiningMark c), flag (isPublicAssigned c)] )
+    in ("U+${fst cp}", expected, actual, snd flags)
+  | otherwise =
+    let
+      a = num cs (i + 1) 4
+      b = num cs (snd a) 4
+      r = num cs (snd b) 4
+      got =
+        case compose (charFromCode (fst a)) (charFromCode (fst b)) of
+          Just c -> charCode c
+          Nothing -> 0
+    in ( "compose ${fst a} ${fst b}",
+      (V.empty, V.fromList #[fst r], V.empty),
+      (V.empty, V.fromList #[got], V.empty),
+      snd r )
+  where
+    kind = digit cs i
 
 -- The failures from byte `i` on, as text, and how many cases there were.
 @terminating
