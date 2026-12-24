@@ -63,58 +63,55 @@ Answer = (Vector String, Vector Int, Vector Int)
 runCase : String -> Int -> (String, Answer, Answer, Int)
 runCase cs i
   | kind == 0 =
-    let
-      t = str cs (i + 1)
-      s = fst t
-      forms = strs cs (snd t) 6
-      quick = digits cs (snd forms) 6
-      bools = digits cs (snd quick) 6
-      expected = (fst forms, fst quick, fst bools)
-      actual =
-        ( V.fromList #[nfd s, nfkd s, nfc s, nfkc s, cjkCompatVariants s, streamSafe s],
-          V.map quickIndex (V.fromList #[
-            isNfcQuick s,
-            isNfkcQuick s,
-            isNfdQuick s,
-            isNfkdQuick s,
-            isNfcStreamSafeQuick s,
-            isNfdStreamSafeQuick s
-          ]),
-          V.map flag (V.fromList #[
-            isNfc s,
-            isNfkc s,
-            isNfd s,
-            isNfkd s,
-            isNfcStreamSafe s,
-            isNfdStreamSafe s
-          ]) )
+    let t = str cs (i + 1)
+        s = fst t
+        forms = strs cs (snd t) 6
+        quick = digits cs (snd forms) 6
+        bools = digits cs (snd quick) 6
+        expected = (fst forms, fst quick, fst bools)
+        actual =
+          ( V.fromList #[nfd s, nfkd s, nfc s, nfkc s, cjkCompatVariants s, streamSafe s],
+            V.map quickIndex (V.fromList #[
+              isNfcQuick s,
+              isNfkcQuick s,
+              isNfdQuick s,
+              isNfkdQuick s,
+              isNfcStreamSafeQuick s,
+              isNfdStreamSafeQuick s
+            ]),
+            V.map flag (V.fromList #[
+              isNfc s,
+              isNfkc s,
+              isNfd s,
+              isNfkd s,
+              isNfcStreamSafe s,
+              isNfdStreamSafe s
+            ]) )
     in (s, expected, actual, snd bools)
   | kind == 1 =
-    let
-      cp = num cs (i + 1) 4
-      cls = num cs (snd cp) 2
-      ds = strs cs (snd cls) 3
-      flags = digits cs (snd ds) 2
-      c = charFromCode (fst cp)
-      expected = (fst ds, V.fromList #[fst cls], fst flags)
-      actual =
-        ( V.map asText (V.fromList #[
-          decomposeCanonical c,
-          decomposeCompatible c,
-          decomposeCjkCompatVariants c
-        ]),
-          V.fromList #[canonicalCombiningClass c],
-          V.fromList #[flag (isCombiningMark c), flag (isPublicAssigned c)] )
+    let cp = num cs (i + 1) 4
+        cls = num cs (snd cp) 2
+        ds = strs cs (snd cls) 3
+        flags = digits cs (snd ds) 2
+        c = charFromCode (fst cp)
+        expected = (fst ds, V.fromList #[fst cls], fst flags)
+        actual =
+          ( V.map asText (V.fromList #[
+            decomposeCanonical c,
+            decomposeCompatible c,
+            decomposeCjkCompatVariants c
+          ]),
+            V.fromList #[canonicalCombiningClass c],
+            V.fromList #[flag (isCombiningMark c), flag (isPublicAssigned c)] )
     in ("U+${fst cp}", expected, actual, snd flags)
   | otherwise =
-    let
-      a = num cs (i + 1) 4
-      b = num cs (snd a) 4
-      r = num cs (snd b) 4
-      got =
-        case compose (charFromCode (fst a)) (charFromCode (fst b)) of
-          Just c -> charCode c
-          Nothing -> 0
+    let a = num cs (i + 1) 4
+        b = num cs (snd a) 4
+        r = num cs (snd b) 4
+        got =
+          case compose (charFromCode (fst a)) (charFromCode (fst b)) of
+            Just c -> charCode c
+            Nothing -> 0
     in ( "compose ${fst a} ${fst b}",
       (V.empty, V.fromList #[fst r], V.empty),
       (V.empty, V.fromList #[got], V.empty),
@@ -139,20 +136,18 @@ check cs i n bad
 @test
 resultsMatchTheCrate : () -> () ! Test
 resultsMatchTheCrate u =
-  let
-    r = check cases 0 0 #[]
-    n = assertEq (fst r) 15730 "cases in Cases.idl"
+  let r = check cases 0 0 #[]
+      n = assertEq (fst r) 15730 "cases in Cases.idl"
   in assertEq (Std.Collections.List.take 3 (Std.Collections.List.reverse (snd r))) #[
   ] "cases where the port and the crate differ"
 
 @test
 examples : () -> () ! Test
 examples u =
-  let
-    a = assertEq (nfd "\U00001E0B\U00000323") "d\U00000323\U00000307" "canonical order"
-    b = assertEq (nfc "e\U00000301") "\U000000E9" "composition"
-    c = assertEq (nfkd "\U00002126\U00002026") "\U000003A9..." "compatibility"
-    d = assertEq (nfc "\U00001100\U00001161\U000011A8") "\U0000AC01" "Hangul"
-    e = assertEq (isNfc "caf\U000000E9") True "is NFC"
-    f = assertEq (isNfcQuick "e\U00000301") Maybe "a combining mark may compose"
+  let a = assertEq (nfd "\U00001E0B\U00000323") "d\U00000323\U00000307" "canonical order"
+      b = assertEq (nfc "e\U00000301") "\U000000E9" "composition"
+      c = assertEq (nfkd "\U00002126\U00002026") "\U000003A9..." "compatibility"
+      d = assertEq (nfc "\U00001100\U00001161\U000011A8") "\U0000AC01" "Hangul"
+      e = assertEq (isNfc "caf\U000000E9") True "is NFC"
+      f = assertEq (isNfcQuick "e\U00000301") Maybe "a combining mark may compose"
   in assertEq (compose 'e' (charFromCode 769)) (Just (charFromCode 233)) "compose"
