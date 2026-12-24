@@ -86,8 +86,12 @@ isNfdStreamSafeQuick s = answer (quickCheck qcNfd True (codes s))
 
 -- `quick`'s answer, normalizing with `normal` only if it cannot tell.
 decide : (Vector Int -> Int) -> (String -> String) -> String -> Bool
-decide quick normal s =
-  let q = quick (codes s) in if q == 0 then True else if q == 1 then False else normal s == s
+decide quick normal s
+  | q == 0 = True
+  | q == 1 = False
+  | otherwise = normal s == s
+  where
+    q = quick (codes s)
 
 -- Whether `s` is in NFC.
 @pub
