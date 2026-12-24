@@ -7,10 +7,10 @@ use UnicodeNormalization.Lookup.*
 use UnicodeNormalization.Normalize.*
 
 codes : String -> Vector Int
-codes s = V.map charCode (V.fromArray (stringToChars s))
+codes s = s |> stringToChars |> V.fromArray |> V.map charCode
 
 text : Vector Int -> String
-text cps = charsToString (V.toArray (V.map charFromCode cps))
+text cps = cps |> V.map charFromCode |> V.toArray |> charsToString
 
 chars : Vector Int -> Vector Char
 chars cps = V.map charFromCode cps
@@ -18,35 +18,35 @@ chars cps = V.map charFromCode cps
 -- `s` in Normalization Form D: canonical decomposition.
 @pub
 nfd : String -> String
-nfd s = text (nfdCps (codes s))
+nfd s = s |> codes |> nfdCps |> text
 
 -- `s` in Normalization Form KD: compatibility decomposition.
 @pub
 nfkd : String -> String
-nfkd s = text (nfkdCps (codes s))
+nfkd s = s |> codes |> nfkdCps |> text
 
 -- `s` in Normalization Form C: canonical decomposition, then composition.
 @pub
 nfc : String -> String
-nfc s = text (nfcCps (codes s))
+nfc s = s |> codes |> nfcCps |> text
 
 -- `s` in Normalization Form KC: compatibility decomposition, then canonical
 -- composition.
 @pub
 nfkc : String -> String
-nfkc s = text (nfkcCps (codes s))
+nfkc s = s |> codes |> nfkcCps |> text
 
 -- `s` with CJK compatibility ideographs replaced by their standardized
 -- variation sequences, which, unlike their NFC forms, keep them distinct.
 @pub
 cjkCompatVariants : String -> String
-cjkCompatVariants s = text (cjkCps (codes s))
+cjkCompatVariants s = s |> codes |> cjkCps |> text
 
 -- `s` made stream-safe (UAX #15): a U+034F COMBINING GRAPHEME JOINER before
 -- any character that would make more than 30 non-starters in a row.
 @pub
 streamSafe : String -> String
-streamSafe s = text (streamSafeCps (codes s))
+streamSafe s = s |> codes |> streamSafeCps |> text
 
 -- What a quick check can say.
 @pub
@@ -62,27 +62,27 @@ answer q
 -- Whether `s` is in NFC, as far as can be told without normalizing it.
 @pub
 isNfcQuick : String -> IsNormalized
-isNfcQuick s = answer (quickCheck qcNfc False (codes s))
+isNfcQuick s = s |> codes |> quickCheck qcNfc False |> answer
 
 @pub
 isNfkcQuick : String -> IsNormalized
-isNfkcQuick s = answer (quickCheck qcNfkc False (codes s))
+isNfkcQuick s = s |> codes |> quickCheck qcNfkc False |> answer
 
 @pub
 isNfdQuick : String -> IsNormalized
-isNfdQuick s = answer (quickCheck qcNfd False (codes s))
+isNfdQuick s = s |> codes |> quickCheck qcNfd False |> answer
 
 @pub
 isNfkdQuick : String -> IsNormalized
-isNfkdQuick s = answer (quickCheck qcNfkd False (codes s))
+isNfkdQuick s = s |> codes |> quickCheck qcNfkd False |> answer
 
 @pub
 isNfcStreamSafeQuick : String -> IsNormalized
-isNfcStreamSafeQuick s = answer (quickCheck qcNfc True (codes s))
+isNfcStreamSafeQuick s = s |> codes |> quickCheck qcNfc True |> answer
 
 @pub
 isNfdStreamSafeQuick : String -> IsNormalized
-isNfdStreamSafeQuick s = answer (quickCheck qcNfd True (codes s))
+isNfdStreamSafeQuick s = s |> codes |> quickCheck qcNfd True |> answer
 
 -- `quick`'s answer, normalizing with `normal` only if it cannot tell.
 decide : (Vector Int -> Int) -> (String -> String) -> String -> Bool
@@ -139,18 +139,18 @@ isPublicAssigned c = isPublicAssignedCp (charCode c)
 -- `c`'s full canonical decomposition, which is `[c]` if it has none.
 @pub
 decomposeCanonical : Char -> Vector Char
-decomposeCanonical c = chars (decomposeCanonicalCp (charCode c))
+decomposeCanonical c = c |> charCode |> decomposeCanonicalCp |> chars
 
 -- `c`'s full compatibility decomposition.
 @pub
 decomposeCompatible : Char -> Vector Char
-decomposeCompatible c = chars (decomposeCompatibleCp (charCode c))
+decomposeCompatible c = c |> charCode |> decomposeCompatibleCp |> chars
 
 -- `c`'s standardized variation sequence, if it is a CJK compatibility
 -- ideograph.
 @pub
 decomposeCjkCompatVariants : Char -> Vector Char
-decomposeCjkCompatVariants c = chars (decomposeCjkCp (charCode c))
+decomposeCjkCompatVariants c = c |> charCode |> decomposeCjkCp |> chars
 
 -- The primary composite of `a` followed by `b`, if there is one.
 @pub
