@@ -52,11 +52,10 @@ isHangulSyllable cp = cp >= sBase and cp < sBase + sCount
 
 decomposeHangul : Int -> Vector Int
 decomposeHangul s =
-  let
-    sIndex = s - sBase
-    l = lBase + sIndex / nCount
-    v = vBase + (sIndex % nCount) / tCount
-    t = sIndex % tCount
+  let sIndex = s - sBase
+      l = lBase + sIndex / nCount
+      v = vBase + (sIndex % nCount) / tCount
+      t = sIndex % tCount
   in if t > 0 then V.fromList #[l, v, tBase + t] else V.fromList #[l, v]
 
 hangulDecompositionLength : Int -> Int
@@ -126,8 +125,7 @@ placeIn sorted c k
 sortRun : Vector Int -> Vector Int
 sortRun run =
   V.foldl (\sorted cp ->
-    let
-      at = placeIn sorted (combiningClass cp) (V.len sorted)
+    let at = placeIn sorted (combiningClass cp) (V.len sorted)
     in V.append (V.pushBack (V.take sorted at) cp) (V.drop sorted at)) V.empty run
 
 -- One decomposed character `d` taken into `(out, run)`: a starter flushes the
@@ -164,30 +162,27 @@ recomposeFrom : Vector Int -> Int -> Int -> Int -> Vector Int -> Vector Int -> V
 recomposeFrom cps i composee lastCcc buffer out
   | i >= V.len cps = V.append (if composee >= 0 then V.pushBack out composee else out) buffer
   | otherwise =
-    let
-      ch = V.getOr 0 cps i
-      cls = combiningClass ch
+    let ch = V.getOr 0 cps i
+        cls = combiningClass ch
     in if composee < 0
       then if cls != 0
         then recomposeFrom cps (i + 1) composee lastCcc buffer (V.pushBack out ch)
         else recomposeFrom cps (i + 1) ch lastCcc buffer out
       else if lastCcc < 0
-        then let
-          r = composeCp composee ch
-        in if r >= 0
-          then recomposeFrom cps (i + 1) r lastCcc buffer out
-          else if cls == 0
-            then recomposeFrom cps (i + 1) ch lastCcc buffer (V.pushBack out composee)
-            else recomposeFrom cps (i + 1) composee cls (V.pushBack buffer ch) out
+        then let r = composeCp composee ch
+             in if r >= 0
+               then recomposeFrom cps (i + 1) r lastCcc buffer out
+               else if cls == 0
+                 then recomposeFrom cps (i + 1) ch lastCcc buffer (V.pushBack out composee)
+                 else recomposeFrom cps (i + 1) composee cls (V.pushBack buffer ch) out
         else if lastCcc >= cls
           then if cls == 0
             then recomposeFrom cps (i + 1) ch (0 - 1) V.empty (V.append (V.pushBack out composee) buffer)
             else recomposeFrom cps (i + 1) composee cls (V.pushBack buffer ch) out
-          else let
-            r = composeCp composee ch
-          in if r >= 0
-            then recomposeFrom cps (i + 1) r lastCcc buffer out
-            else recomposeFrom cps (i + 1) composee cls (V.pushBack buffer ch) out
+          else let r = composeCp composee ch
+               in if r >= 0
+                 then recomposeFrom cps (i + 1) r lastCcc buffer out
+                 else recomposeFrom cps (i + 1) composee cls (V.pushBack buffer ch) out
 
 recompose : Vector Int -> Vector Int
 recompose cps = recomposeFrom cps 0 (0 - 1) (0 - 1) V.empty V.empty
@@ -231,11 +226,10 @@ streamStep acc cp =
     (count, out) ->
       case classifyNonstarters cp of
         (lead, trail, len) ->
-          let
-            broken = count + lead > maxNonstarters
-            count2 = if broken then 0 else count
-            out2 = if broken then V.pushBack out combiningGraphemeJoiner else out
-            count3 = if lead == len then count2 + len else trail
+          let broken = count + lead > maxNonstarters
+              count2 = if broken then 0 else count
+              out2 = if broken then V.pushBack out combiningGraphemeJoiner else out
+              count3 = if lead == len then count2 + len else trail
           in (count3, V.pushBack out2 cp)
 
 -- The crate's `StreamSafe`: a combining grapheme joiner before any character
@@ -251,29 +245,25 @@ quickFrom : (Int -> Int) -> Bool -> Vector Int -> Int -> Int -> Int -> Int -> In
 quickFrom isAllowed streamSafe cps i lastCc count result
   | i >= V.len cps = result
   | otherwise =
-    let
-      ch = V.getOr 0 cps i
+    let ch = V.getOr 0 cps i
     in if ch <= 127
       then quickFrom isAllowed streamSafe cps (i + 1) 0 0 result
-      else let
-        cc = combiningClass ch
-      in if lastCc > cc and cc != 0
-        then 1
-        else let
-          q = isAllowed ch
-        in if q == 1
-          then 1
-          else let
-            result2 = if q == 2 then 2 else result
-          in if streamSafe
-            then case classifyNonstarters ch of
-              (lead, trail, len) ->
-                if count + lead > maxNonstarters
-                  then 1
-                  else quickFrom isAllowed streamSafe cps (i + 1) cc (if lead == len
-                    then count + len
-                    else trail) result2
-            else quickFrom isAllowed streamSafe cps (i + 1) cc count result2
+      else let cc = combiningClass ch
+           in if lastCc > cc and cc != 0
+             then 1
+             else let q = isAllowed ch
+                  in if q == 1
+                    then 1
+                    else let result2 = if q == 2 then 2 else result
+                         in if streamSafe
+                           then case classifyNonstarters ch of
+                             (lead, trail, len) ->
+                               if count + lead > maxNonstarters
+                                 then 1
+                                 else quickFrom isAllowed streamSafe cps (i + 1) cc (if lead == len
+                                   then count + len
+                                   else trail) result2
+                           else quickFrom isAllowed streamSafe cps (i + 1) cc count result2
 
 -- 0 Yes, 1 No, 2 Maybe.
 @pub(pkg)

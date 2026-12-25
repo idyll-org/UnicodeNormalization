@@ -33,9 +33,8 @@ exactFrom : String -> Int -> (Int -> Int) -> Int -> Int -> Int -> Int
 exactFrom table size key target lo hi
   | lo >= hi = 0 - 1
   | otherwise =
-    let
-      mid = (lo + hi) / 2
-      k = key (mid * size)
+    let mid = (lo + hi) / 2
+        k = key (mid * size)
     in if target < k
       then exactFrom table size key target lo mid
       else if target > k then exactFrom table size key target (mid + 1) hi else mid * size
@@ -50,9 +49,8 @@ rangeFrom : String -> Int -> Int -> Int -> Int -> Int
 rangeFrom table size cp lo hi
   | lo >= hi = 0 - 1
   | otherwise =
-    let
-      mid = (lo + hi) / 2
-      at = mid * size
+    let mid = (lo + hi) / 2
+        at = mid * size
     in if cp < codePoint table at
       then rangeFrom table size cp lo mid
       else if cp > codePoint table (at + 4) then rangeFrom table size cp (mid + 1) hi else at
@@ -77,14 +75,12 @@ combiningClass cp
 -- A decomposition from an index and its data, or `Nothing`.
 decomposition : String -> String -> Int -> Maybe (Vector Int)
 decomposition index points cp =
-  let
-    at = findExact index 8 (\i -> codePoint index i) cp
+  let at = findExact index 8 (\i -> codePoint index i) cp
   in if at < 0
     then Nothing
-    else let
-      start = field index (at + 4) 3
-      len = field index (at + 7) 1
-    in Just (V.map (\k -> codePoint points (start + 4 * k)) (V.range 0 len))
+    else let start = field index (at + 4) 3
+             len = field index (at + 7) 1
+         in Just (V.map (\k -> codePoint points (start + 4 * k)) (V.range 0 len))
 
 @pub(pkg)
 canonicalFullyDecomposed : Int -> Maybe (Vector Int)
@@ -107,10 +103,9 @@ pairBase = 2097152
 @pub(pkg)
 compositionTable : Int -> Int -> Int
 compositionTable a b =
-  let
-    table = composites
-    key = \i -> codePoint table i * pairBase + codePoint table (i + 4)
-    at = findExact table 12 key (a * pairBase + b)
+  let table = composites
+      key = \i -> codePoint table i * pairBase + codePoint table (i + 4)
+      at = findExact table 12 key (a * pairBase + b)
   in if at < 0 then 0 - 1 else codePoint table (at + 8)
 
 -- How many non-starters a decomposable `cp`'s decomposition starts and ends
@@ -118,9 +113,8 @@ compositionTable a b =
 @pub(pkg)
 nonstarterCounts : Int -> (Int, Int)
 nonstarterCounts cp =
-  let
-    table = nonstarters
-    at = findExact table 6 (\i -> codePoint table i) cp
+  let table = nonstarters
+      at = findExact table 6 (\i -> codePoint table i) cp
   in if at < 0 then (0, 0) else (digit table (at + 4), digit table (at + 5))
 
 @pub(pkg)
