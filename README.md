@@ -52,9 +52,9 @@ already = isNfc "e\U00000301"
 -- False
 ```
 
-Strings are written with `\U` and all eight hex digits, as Idyll's escapes
-take them. Characters come back as a `Vector Char`, and `compose` gives a
-`Maybe Char`.
+The strings above write a character as `\U` and eight hex digits; `\u0301` and
+`\u{301}` are the same character. Characters come back as a `Vector Char`, and
+`compose` gives a `Maybe Char`.
 
 | function | |
 |---|---|
