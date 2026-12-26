@@ -11,8 +11,6 @@
 --   nfc "e\U00000301"  -- "é" (U+00E9)
 --   nfd "é"            -- "e\U00000301"
 
-@pub
-use UnicodeNormalization.Api.*
+@pub use UnicodeNormalization.Api.*
 
-@pub
-use UnicodeNormalization.Api.IsNormalized.*
+@pub use UnicodeNormalization.Api.IsNormalized.*
