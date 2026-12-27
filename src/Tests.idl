@@ -8,6 +8,7 @@ use Std.Tuple (fst, snd)
 use UnicodeNormalization.Cases (cases)
 use UnicodeNormalization.Api.*
 use UnicodeNormalization.Api.IsNormalized.*
+use Std.Collections.List (reverse, take)
 
 digit : String -> Int -> Int
 digit cs i = stringByteAt cs i - 48
@@ -138,8 +139,7 @@ resultsMatchTheCrate : () -> () ! Test
 resultsMatchTheCrate u =
   let r = check cases 0 0 #[]
       n = assertEq (fst r) 15730 "cases in Cases.idl"
-  in assertEq (Std.Collections.List.take 3 (Std.Collections.List.reverse (snd r))) #[
-  ] "cases where the port and the crate differ"
+  in assertEq (take 3 (reverse (snd r))) #[] "cases where the port and the crate differ"
 
 @test
 examples : () -> () ! Test
