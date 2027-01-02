@@ -1,6 +1,8 @@
 -- The port against the crate: every case in `Cases.idl`, whose expected results
 -- came from calling the crate itself, plus a few examples.
 
+use Std.Char as C
+use Std.String as S
 use Std.Test (assertEq)
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -11,7 +13,7 @@ use UnicodeNormalization.Api.IsNormalized.*
 use Std.Collections.List (reverse, take)
 
 digit : String -> Int -> Int
-digit cs i = stringByteAt cs i - 48
+digit cs i = S.byteOrStop cs i - 48
 
 @terminating
 numFrom : String -> Int -> Int -> Int -> Int
@@ -25,7 +27,7 @@ num cs i n = (numFrom cs i n 0, i + n)
 
 -- The string at `i`, and where it ends.
 str : String -> Int -> (String, Int)
-str cs i = let len = fst (num cs i 3) in (stringSlice cs (i + 3) (i + 3 + len), i + 3 + len)
+str cs i = let len = fst (num cs i 3) in (S.slice cs (i + 3) (i + 3 + len), i + 3 + len)
 
 @terminating
 strsFrom : String -> Int -> Int -> Vector String -> (Vector String, Int)
@@ -54,7 +56,7 @@ flag b
   | otherwise = 0
 
 asText : Vector Char -> String
-asText cs = charsToString (V.toArray cs)
+asText cs = S.fromCharArray (V.toArray cs)
 
 -- What a case expects or gets: strings, numbers and flags.
 Answer : Type
@@ -94,7 +96,7 @@ runCase cs i
         cls = num cs (snd cp) 2
         ds = strs cs (snd cls) 3
         flags = digits cs (snd ds) 2
-        c = charFromCode (fst cp)
+        c = C.fromCode (fst cp)
         expected = (fst ds, V.fromList #[fst cls], fst flags)
         actual =
           ( V.map asText (V.fromList #[
@@ -110,8 +112,8 @@ runCase cs i
         b = num cs (snd a) 4
         r = num cs (snd b) 4
         got =
-          case compose (charFromCode (fst a)) (charFromCode (fst b)) of
-            Just c -> charCode c
+          case compose (C.fromCode (fst a)) (C.fromCode (fst b)) of
+            Just c -> C.code c
             Nothing -> 0
     in ( "compose ${fst a} ${fst b}",
       (V.empty, V.fromList #[fst r], V.empty),
@@ -124,7 +126,7 @@ runCase cs i
 @terminating
 check : String -> Int -> Int -> List String -> (Int, List String)
 check cs i n bad
-  | i >= stringByteLength cs = (n, bad)
+  | i >= S.byteLength cs = (n, bad)
   | otherwise =
     case runCase cs i of
       (input, expected, got, next) ->
@@ -150,4 +152,4 @@ examples u =
       d = assertEq (nfc "\U00001100\U00001161\U000011A8") "\U0000AC01" "Hangul"
       e = assertEq (isNfc "caf\U000000E9") True "is NFC"
       f = assertEq (isNfcQuick "e\U00000301") Maybe "a combining mark may compose"
-  in assertEq (compose 'e' (charFromCode 769)) (Just (charFromCode 233)) "compose"
+  in assertEq (compose 'e' (C.fromCode 769)) (Just (C.fromCode 233)) "compose"
