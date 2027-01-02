@@ -1,5 +1,7 @@
 -- The package's surface, re-exported by `Lib.idl`.
 
+use Std.Char as C
+use Std.String as S
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use UnicodeNormalization.Tables as T
@@ -7,13 +9,13 @@ use UnicodeNormalization.Lookup.*
 use UnicodeNormalization.Normalize.*
 
 codes : String -> Vector Int
-codes s = s |> stringToChars |> V.fromArray |> V.map charCode
+codes s = s |> S.toCharArray |> V.fromArray |> V.map C.code
 
 text : Vector Int -> String
-text cps = cps |> V.map charFromCode |> V.toArray |> charsToString
+text cps = cps |> V.map C.fromCode |> V.toArray |> S.fromCharArray
 
 chars : Vector Int -> Vector Char
-chars cps = V.map charFromCode cps
+chars cps = V.map C.fromCode cps
 
 -- `s` in Normalization Form D: canonical decomposition.
 @pub
@@ -124,39 +126,39 @@ isNfdStreamSafe s = decide (quickCheck qcNfd True) (\x -> nfd (streamSafe x)) s
 -- The canonical combining class of `c`: 0 for a starter.
 @pub
 canonicalCombiningClass : Char -> Int
-canonicalCombiningClass c = combiningClass (charCode c)
+canonicalCombiningClass c = combiningClass (C.code c)
 
 -- Whether `c` is a combining mark (General_Category=Mark).
 @pub
 isCombiningMark : Char -> Bool
-isCombiningMark c = isCombiningMarkCp (charCode c)
+isCombiningMark c = isCombiningMarkCp (C.code c)
 
 -- Whether `c` is assigned for public use in this version of Unicode.
 @pub
 isPublicAssigned : Char -> Bool
-isPublicAssigned c = isPublicAssignedCp (charCode c)
+isPublicAssigned c = isPublicAssignedCp (C.code c)
 
 -- `c`'s full canonical decomposition, which is `[c]` if it has none.
 @pub
 decomposeCanonical : Char -> Vector Char
-decomposeCanonical c = c |> charCode |> decomposeCanonicalCp |> chars
+decomposeCanonical c = c |> C.code |> decomposeCanonicalCp |> chars
 
 -- `c`'s full compatibility decomposition.
 @pub
 decomposeCompatible : Char -> Vector Char
-decomposeCompatible c = c |> charCode |> decomposeCompatibleCp |> chars
+decomposeCompatible c = c |> C.code |> decomposeCompatibleCp |> chars
 
 -- `c`'s standardized variation sequence, if it is a CJK compatibility
 -- ideograph.
 @pub
 decomposeCjkCompatVariants : Char -> Vector Char
-decomposeCjkCompatVariants c = c |> charCode |> decomposeCjkCp |> chars
+decomposeCjkCompatVariants c = c |> C.code |> decomposeCjkCp |> chars
 
 -- The primary composite of `a` followed by `b`, if there is one.
 @pub
 compose : Char -> Char -> Maybe Char
 compose a b =
-  let r = composeCp (charCode a) (charCode b) in if r < 0 then Nothing else Just (charFromCode r)
+  let r = composeCp (C.code a) (C.code b) in if r < 0 then Nothing else Just (C.fromCode r)
 
 -- The version of Unicode the tables follow, as `(major, minor, update)`.
 @pub

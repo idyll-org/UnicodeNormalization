@@ -7,12 +7,13 @@
 -- Copyright 2012-2025 The Rust Project Developers, and the Idyll port's
 -- authors. Dual-licensed under Apache-2.0 or MIT: see COPYRIGHT.
 
+use Std.String as S
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use UnicodeNormalization.Tables (combiningClasses, canonicalIndex, canonicalData, compatibilityIndex, compatibilityData, variantIndex, variantData, composites, nonstarters, combiningMarks, publicAssigned, quickNfc, quickNfkc, quickNfd, quickNfkd)
 
 digit : String -> Int -> Int
-digit s i = stringByteAt s i - 48
+digit s i = S.byteOrStop s i - 48
 
 @terminating
 fieldFrom : String -> Int -> Int -> Int -> Int
@@ -40,7 +41,7 @@ exactFrom table size key target lo hi
       else if target > k then exactFrom table size key target (mid + 1) hi else mid * size
 
 findExact : String -> Int -> (Int -> Int) -> Int -> Int
-findExact table size key target = exactFrom table size key target 0 (stringByteLength table / size)
+findExact table size key target = exactFrom table size key target 0 (S.byteLength table / size)
 
 -- The record of a `lo hi ...` table (records `size` digits long) whose range
 -- holds `cp`, or `0 - 1`.
@@ -56,7 +57,7 @@ rangeFrom table size cp lo hi
       else if cp > codePoint table (at + 4) then rangeFrom table size cp (mid + 1) hi else at
 
 findRange : String -> Int -> Int -> Int
-findRange table size cp = rangeFrom table size cp 0 (stringByteLength table / size)
+findRange table size cp = rangeFrom table size cp 0 (S.byteLength table / size)
 
 inRanges : String -> Int -> Bool
 inRanges table cp = findRange table 8 cp >= 0
